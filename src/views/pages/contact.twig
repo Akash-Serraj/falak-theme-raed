@@ -15,4 +15,19 @@
         },
         position: 0
     } %}
+
+    {#
+        Where the shop is. Both elements are the platform's and fill
+        themselves: <falak-store-map> from the store's Google Maps app (the
+        map the merchant embedded, and a link that opens it), <falak-branches>
+        from the store's branches. A store with neither renders nothing here
+        — app.css keeps this section out of the layout until one of them has
+        something to show — so there is no condition to write.
+    #}
+    <section class="block block--store-map">
+        <div class="container">
+            <falak-store-map placement="contact"></falak-store-map>
+            <falak-branches></falak-branches>
+        </div>
+    </section>
 {% endblock %}

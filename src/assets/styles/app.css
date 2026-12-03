@@ -675,20 +675,6 @@ falak-rating-stars[data-busy] { opacity: 0.5; }
 .f-card__add:focus-visible { outline: 2px solid var(--color-primary, #1d9e75); outline-offset: 2px; }
 .f-card__add:disabled { opacity: 0.55; cursor: not-allowed; }
 
-/* A printing product's card: the product page's "Customize now" button —
-   solid primary with the pencil — so the card and the page offer one call to
-   action. Two classes, so a theme's own .f-card__add skin (outline) yields. */
-.f-card__add.f-card__add--design {
-    background: var(--color-primary, #1d9e75);
-    border-color: var(--color-primary, #1d9e75);
-    color: var(--color-on-primary, #fff);
-}
-.f-card__add.f-card__add--design:hover:not(:disabled) {
-    background: var(--color-primary-dark, var(--color-primary, #1d9e75));
-    border-color: var(--color-primary-dark, var(--color-primary, #1d9e75));
-}
-.f-card__add.f-card__add--design > svg { display: block; }
-
 .f-card__wishlist {
     flex: none;
     inline-size: 2.4rem;
@@ -8951,6 +8937,15 @@ img.main-menu__icon { object-fit: contain; border-radius: 4px; }
 /* The plates the SDK draws inside that panel, on this theme's radius. */
 .contact__form .f-contact__input { border-radius: var(--radius-sm); }
 .contact__form .f-contact falak-button { margin-block-start: 0.5rem; }
+
+/* contact page — the store's map and branches (<falak-store-map>,
+   <falak-branches>). Both render nothing for a store without a map or
+   branches, so the section stays out of the layout until one of them has
+   drawn something: no empty band above the footer, and no jump when the
+   components load. */
+.block--store-map { display: none; }
+.block--store-map:has(.f-store-map:not([hidden]), .f-branches:not([hidden])) { display: block; }
+.block--store-map > .container { display: grid; gap: 2rem; }
 
 @media (max-width: 720px) {
     .contact { grid-template-columns: 1fr; }
