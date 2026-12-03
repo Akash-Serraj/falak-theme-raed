@@ -114,8 +114,10 @@
                            opens a dropdown of them: on hover, or on a first tap
                            where there is no hover, while the chip itself still
                            links to the parent listing — app.js, "categories
-                           strip: subcategories". The phone strip hides the
-                           dropdown; the drawer carries the same tree (menu.twig).
+                           strip: subcategories". The phone strip has no room
+                           for a dropdown, so there a tap opens them in a
+                           bottom sheet (.cat-sheet); the drawer carries the
+                           same tree (menu.twig).
                            The id feeds aria-controls; it is unique per chip. #}
                         {% for item in menus.categories_menu %}
                             {% set kids = item.children|default([]) %}
@@ -128,13 +130,9 @@
                                 </a>
                                 {% if kids|length > 0 %}
                                     <ul class="cat-bar__submenu" id="cat-bar-sub-{{ loop.index }}">
-                                        {% for child in kids %}
-                                            <li>
-                                                <a href="{{ child.url }}"{{ child.is_new_tab ? ' target="_blank" rel="noopener"' : '' }}>
-                                                    {{ child.title }}
-                                                </a>
-                                            </li>
-                                        {% endfor %}
+                                        {# Every level below: a sub-category's own
+                                           sub-categories nest in .cat-bar__nested. #}
+                                        {% include 'components.header.cat-tree' with { items: kids, li_class: 'has-children', ul_class: 'cat-bar__nested' } %}
                                     </ul>
                                 {% endif %}
                             </li>

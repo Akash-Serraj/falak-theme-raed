@@ -178,12 +178,14 @@
         };
         var current = key(window.location.href);
         chips.forEach(function (chip) {
-            if (key(chip.href) === current) chip.classList.add('is-active');
+            if (key(chip.href) !== current) return;
+            chip.classList.add('is-active');
+            chip.setAttribute('aria-current', 'page');
         });
 
-        /* A sub-category page fills its parent's chip too: the phone strip
-           hides the dropdown, so the parent chip is the only trace there of
-           where the shopper is. */
+        /* A sub-category page fills its parent's chip too: with the phone
+           strip's children collapsed, the parent chip is the only trace
+           there of where the shopper is. */
         document.querySelectorAll('.cat-bar__submenu a.is-active').forEach(function (child) {
             var parent = child.closest('.cat-bar__item');
             var link = parent && parent.querySelector(':scope > a');
@@ -202,8 +204,17 @@
         link on the second. A keyboard gets the panel from :focus-within
         (app.css) and Enter follows the link — a keyboard click has detail 0.
 
-        Desktop only. The phone strip is a scroller that would clip the panel;
-        the drawer carries the same tree as accordion rows (menu.twig).
+        The phone strip is a scroller that would clip a panel, so there a tap
+        slides a sheet up from the bottom instead: the parent's name, an
+        "All <parent>" row for the parent listing, then one row per
+        sub-category, each a plain link with a radio mark on the one being
+        viewed. A sub-category with sub-categories of its own (header.twig
+        nests them to any depth) is a row with an arrow instead: it swaps the
+        sheet to that level — same heading, same "All" row — under a back
+        link to the level above. Once a sub-category is the page, the chip
+        wears its name, whatever its depth, so the strip says where the
+        shopper is. The drawer carries the same tree as accordion rows
+        (menu.twig).
     */
     var catParents = Array.from(document.querySelectorAll('.cat-bar__item.has-children'));
     if (catParents.length) {
@@ -240,7 +251,12 @@
             if (!trigger) return;
 
             trigger.addEventListener('click', function (event) {
-                if (!desktopStrip.matches || event.detail === 0) return;
+                if (!desktopStrip.matches) {
+                    event.preventDefault();
+                    openSheet(li);
+                    return;
+                }
+                if (event.detail === 0) return;
                 if (li.classList.contains('is-open')) return;
                 event.preventDefault();
                 openCat(li);
@@ -251,18 +267,237 @@
             });
 
             li.addEventListener('pointerleave', function () {
-                if (!noHover.matches) setCatOpen(li, false);
+                if (desktopStrip.matches && !noHover.matches) setCatOpen(li, false);
             });
         });
 
+        /* Desktop only: on a phone .is-open belongs to the sheet, which
+           closes itself. */
         document.addEventListener('click', function (event) {
+            if (!desktopStrip.matches) return;
             if (!event.target.closest('.cat-bar__item.has-children')) closeCats();
         });
         document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') closeCats();
+            if (event.key !== 'Escape') return;
+            if (sheetFor) closeSheet(); else closeCats();
         });
+
+        /* ---- phone: the chip wears the chosen sub-category's name ---- */
+
+        /* The chip's label is a bare text node ahead of the caret. Its own
+           name is kept so the sheet's heading, and the desktop row, still
+           have it. */
+        var labelNode = function (trigger) {
+            return Array.from(trigger.childNodes).filter(function (node) {
+                return node.nodeType === 3 && node.textContent.trim();
+            })[0];
+        };
+
+        catParents.forEach(function (li) {
+            var node = labelNode(li.querySelector(':scope > a'));
+            li.catTitle = node ? node.textContent.trim() : '';
+        });
+
+        var syncChipLabels = function () {
+            catParents.forEach(function (li) {
+                var node = labelNode(li.querySelector(':scope > a'));
+                var chosen = li.querySelector('.cat-bar__submenu a.is-active');
+                if (!node) return;
+                node.textContent = (!desktopStrip.matches && chosen)
+                    ? chosen.textContent.trim() + ' '
+                    : li.catTitle + ' ';
+            });
+        };
+        syncChipLabels();
+
+        /* ---- phone: the sheet ---- */
+
+        var sheet = null;
+        var sheetFor = null;
+        var sheetTimer = null;
+
+        var allLabel = function (name) {
+            var text = window.falak && window.falak.lang ? window.falak.lang.get('menu.all_of') : '';
+            if (!text || text.indexOf('{name}') === -1) {
+                text = (document.documentElement.lang || '').indexOf('ar') === 0 ? 'كل {name}' : 'All {name}';
+            }
+            return text.replace('{name}', name);
+        };
+
+        var buildSheet = function () {
+            sheet = document.createElement('div');
+            sheet.className = 'cat-sheet';
+            sheet.hidden = true;
+            sheet.innerHTML = '<div class="cat-sheet__backdrop" data-cat-sheet-close></div>'
+                + '<div class="cat-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="cat-sheet-title" tabindex="-1">'
+                + '<span class="cat-sheet__grip" data-cat-sheet-close aria-hidden="true"></span>'
+                + '<button type="button" class="cat-sheet__back" data-cat-sheet-back hidden>'
+                + '<svg class="cat-sheet__chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'
+                + '<span></span></button>'
+                + '<h2 class="cat-sheet__title" id="cat-sheet-title"></h2>'
+                + '<ul class="cat-sheet__list"></ul>'
+                + '</div>';
+            document.body.appendChild(sheet);
+
+            sheet.addEventListener('click', function (event) {
+                if (event.target.closest('[data-cat-sheet-close]')) return closeSheet();
+                if (event.target.closest('[data-cat-sheet-back]')) {
+                    var above = sheetLevel && sheetLevel.parentElement.closest('li');
+                    if (above) showLevel(above);
+                    return;
+                }
+                var drill = event.target.closest('[data-cat-sheet-drill]');
+                if (drill && drill.catLevel) showLevel(drill.catLevel);
+            });
+
+            /* Tab stays among the sheet's controls while it is up. */
+            sheet.addEventListener('keydown', function (event) {
+                if (event.key !== 'Tab') return;
+                var rows = Array.from(sheet.querySelectorAll('.cat-sheet__panel a, .cat-sheet__panel button'))
+                    .filter(function (node) { return !node.hidden; });
+                if (!rows.length) return;
+                var first = rows[0];
+                var last = rows[rows.length - 1];
+                if (event.shiftKey && (document.activeElement === first || !sheet.contains(document.activeElement) || document.activeElement === sheet.querySelector('.cat-sheet__panel'))) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            });
+        };
+
+        var sheetRow = function (source, label, selected) {
+            var row = document.createElement('li');
+            var a = document.createElement('a');
+            a.href = source.getAttribute('href') || '#';
+            if (source.getAttribute('target')) {
+                a.target = source.getAttribute('target');
+                a.rel = 'noopener';
+            }
+            if (selected) {
+                a.className = 'is-active';
+                a.setAttribute('aria-current', 'page');
+            }
+            var text = document.createElement('span');
+            text.textContent = label;
+            var mark = document.createElement('span');
+            mark.className = 'cat-sheet__radio';
+            mark.setAttribute('aria-hidden', 'true');
+            a.appendChild(text);
+            a.appendChild(mark);
+            row.appendChild(a);
+            return row;
+        };
+
+        /* A row that leads a level down rather than to a page. Bold when the
+           page being viewed is somewhere below it. */
+        var drillRow = function (level, label) {
+            var row = document.createElement('li');
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('data-cat-sheet-drill', '');
+            button.catLevel = level;
+            if (level.querySelector('a.is-active')) button.className = 'is-active';
+            var text = document.createElement('span');
+            text.textContent = label;
+            button.appendChild(text);
+            button.insertAdjacentHTML('beforeend', '<svg class="cat-sheet__chev" viewBox="0 0 24 24" width="16" height="16" fill="none"'
+                + ' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
+            row.appendChild(button);
+            return row;
+        };
+
+        /* A level is an <li> of the strip's own markup — the chip, or a
+           sub-category nested under it — with its link and its list. The
+           chip's label may be wearing a sub-category's name; its own is kept
+           on catTitle. */
+        var levelTitle = function (level) {
+            if (level.catTitle !== undefined) return level.catTitle;
+            var link = level.querySelector(':scope > a');
+            return link ? link.textContent.trim() : '';
+        };
+
+        var sheetLevel = null;
+
+        var showLevel = function (level) {
+            var link = level.querySelector(':scope > a');
+            var list = sheet.querySelector('.cat-sheet__list');
+            var back = sheet.querySelector('.cat-sheet__back');
+            var above = level.parentElement.closest('li');
+            var title = levelTitle(level);
+
+            sheetLevel = level;
+            back.hidden = !above;
+            back.querySelector('span').textContent = above ? levelTitle(above) : '';
+            sheet.querySelector('.cat-sheet__title').textContent = title;
+
+            list.innerHTML = '';
+            list.scrollTop = 0;
+            if (link) list.appendChild(sheetRow(link, allLabel(title), link.getAttribute('aria-current') === 'page'));
+            level.querySelectorAll(':scope > ul > li').forEach(function (child) {
+                var childLink = child.querySelector(':scope > a');
+                if (!childLink) return;
+                var label = childLink.textContent.trim();
+                list.appendChild(child.querySelector(':scope > ul')
+                    ? drillRow(child, label)
+                    : sheetRow(childLink, label, childLink.classList.contains('is-active')));
+            });
+
+            sheet.querySelector('.cat-sheet__panel').focus({ preventScroll: true });
+        };
+
+        var openSheet = function (li) {
+            if (!sheet) buildSheet();
+
+            /* Opens on the level that holds the page being viewed: a
+               category with sub-categories is the "All" row of its own
+               level, any other is a row of its parent's. */
+            var start = li;
+            var current = li.querySelector('.cat-bar__submenu a.is-active');
+            if (current) {
+                var own = current.parentElement;
+                start = own.querySelector(':scope > ul') ? own : (own.parentElement.closest('li') || li);
+            }
+
+            closeCats(li);
+            setCatOpen(li, true);
+            sheetFor = li;
+
+            clearTimeout(sheetTimer);
+            sheet.hidden = false;
+            document.body.classList.add('cat-sheet-is-open');
+            showLevel(start);
+            /* Read back so the slide starts from the closed position. */
+            void sheet.offsetWidth;
+            sheet.classList.add('is-open');
+        };
+
+        var closeSheet = function () {
+            if (!sheet || !sheetFor) return;
+            var li = sheetFor;
+            sheetFor = null;
+            setCatOpen(li, false);
+            sheet.classList.remove('is-open');
+            document.body.classList.remove('cat-sheet-is-open');
+            sheetTimer = setTimeout(function () { sheet.hidden = true; }, 260);
+            var trigger = li.querySelector(':scope > a');
+            if (trigger) trigger.focus({ preventScroll: true });
+        };
+
+        /* A page restored from the back/forward cache comes back as it was
+           left — with the sheet up, if a row was what the shopper tapped. */
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) closeSheet();
+        });
+
         if (desktopStrip.addEventListener) {
-            desktopStrip.addEventListener('change', function () { closeCats(); });
+            desktopStrip.addEventListener('change', function () {
+                closeSheet();
+                closeCats();
+                syncChipLabels();
+            });
         }
     }
 
@@ -387,6 +622,11 @@
                 li.querySelectorAll('.cat-bar__submenu a').forEach(function (childLink) {
                     var childRow = document.createElement('li');
                     childRow.className = 'is-child';
+                    var depth = 0;
+                    for (var up = childLink.parentElement; up && up !== li; up = up.parentElement) {
+                        if (up.tagName === 'UL') depth++;
+                    }
+                    if (depth > 1) childRow.style.setProperty('--cat-depth', String(depth));
                     var childA = document.createElement('a');
                     childA.href = childLink.getAttribute('href') || '#';
                     if (childLink.getAttribute('target')) {

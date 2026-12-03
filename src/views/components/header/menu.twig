@@ -211,13 +211,7 @@
                                     </a>
                                     {% if cat.children|length > 0 %}
                                         <ul class="main-menu__submenu">
-                                            {% for child in cat.children %}
-                                                <li>
-                                                    <a href="{{ child.url }}"{{ child.is_new_tab ? ' target="_blank" rel="noopener"' : '' }}>
-                                                        {{ child.title }}
-                                                    </a>
-                                                </li>
-                                            {% endfor %}
+                                            {% include 'components.header.cat-tree' with { items: cat.children, li_class: 'main-menu__item has-children', ul_class: 'main-menu__submenu' } %}
                                         </ul>
                                     {% endif %}
                                 </li>

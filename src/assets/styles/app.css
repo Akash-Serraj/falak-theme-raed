@@ -7189,9 +7189,24 @@ falak-announcement.f-announce--scroll[dir="rtl"] .f-announce__track { animation-
 .cat-bar__submenu a:hover { background: var(--color-surface); }
 .cat-bar__submenu a.is-active { color: var(--color-primary); }
 
-/* A folded chip's sub-categories in the More panel sit indented under it. */
+/* A sub-category's own sub-categories, listed under it in the same panel
+   and stepped in a level. Two classes again: `.cat-bar ul` would lay the
+   nested list out as another row of the strip. */
+.cat-bar .cat-bar__nested {
+    display: block;
+    overflow: visible;
+    padding-inline-start: 0.85rem;
+}
+
+.cat-bar__nested a {
+    font-size: 0.9rem;
+    color: var(--color-text-soft);
+}
+
+/* A folded chip's sub-categories in the More panel sit indented under it,
+   a step further for each level down (app.js sets --cat-depth). */
 .cat-bar__more-panel .is-child a {
-    padding-inline-start: 1.6rem;
+    padding-inline-start: calc(0.75rem + var(--cat-depth, 1) * 0.85rem);
     font-size: 0.9rem;
     color: var(--color-text-soft);
 }
@@ -7642,6 +7657,9 @@ img.main-menu__icon { object-fit: contain; border-radius: 4px; }
     */
     .cat-bar ul {
         padding-inline: 1rem;
+        /* Snap stops clear the edge fade too, so a snapped chip does not
+           land half under it. */
+        scroll-padding-inline: 1rem;
         scroll-snap-type: inline proximity;
         overscroll-behavior-inline: contain;
         -webkit-overflow-scrolling: touch;
@@ -7650,11 +7668,171 @@ img.main-menu__icon { object-fit: contain; border-radius: 4px; }
     .cat-bar li { scroll-snap-align: start; }
 
     /* No dropdown in the strip: it is a scroller and would clip the panel.
-       The chip links to the parent listing and the drawer holds the
-       sub-categories as accordion rows. */
-    .cat-bar__caret { display: none; }
+       A chip with sub-categories keeps its caret and opens a bottom sheet
+       instead (.cat-sheet below; app.js builds it from the nested list). */
     .cat-bar .cat-bar__item.is-open > .cat-bar__submenu,
     .cat-bar .cat-bar__item:focus-within > .cat-bar__submenu { display: none; }
+
+    /* While its sheet is up the chip is outlined, not underlined. */
+    .cat-bar__item.is-open > a:not(.is-active) {
+        border-color: var(--color-text);
+        color: var(--color-text);
+    }
+
+    /* ------------------------------------ categories strip: bottom sheet */
+
+    /* Appended to <body> by app.js, so it stacks over the sticky header and
+       the floating buttons alike. [hidden] between uses; .is-open drives the
+       slide and the dim. */
+    .cat-sheet {
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        display: flex;
+        align-items: flex-end;
+    }
+
+    .cat-sheet[hidden] { display: none; }
+
+    .cat-sheet__backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(16, 24, 40, 0.45);
+        opacity: 0;
+        transition: opacity 240ms ease;
+    }
+
+    .cat-sheet__panel {
+        position: relative;
+        inline-size: 100%;
+        max-block-size: min(70vh, 32rem);
+        display: flex;
+        flex-direction: column;
+        padding-block-end: env(safe-area-inset-bottom, 0px);
+        background: #fff;
+        color: var(--color-text);
+        border-start-start-radius: 1.25rem;
+        border-start-end-radius: 1.25rem;
+        box-shadow: 0 -8px 40px rgba(16, 24, 40, 0.18);
+        transform: translateY(100%);
+        transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+        outline: 0;
+    }
+
+    .cat-sheet.is-open .cat-sheet__backdrop { opacity: 1; }
+    .cat-sheet.is-open .cat-sheet__panel { transform: translateY(0); }
+
+    /* The grab handle. Its padding is the tap target; a tap closes. */
+    .cat-sheet__grip {
+        flex: none;
+        align-self: center;
+        padding: 0.7rem 2rem 0.5rem;
+        cursor: pointer;
+    }
+
+    .cat-sheet__grip::before {
+        content: "";
+        display: block;
+        inline-size: 2.5rem;
+        block-size: 0.3rem;
+        background: var(--color-border);
+        border-radius: 999px;
+    }
+
+    /* Back to the level above, on a sheet that has drilled into a
+       sub-category. */
+    .cat-sheet__back {
+        flex: none;
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-block-size: 2rem;
+        margin: 0;
+        padding: 0 1.25rem;
+        background: none;
+        border: 0;
+        color: var(--color-text-soft);
+        font: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    /* Drawn for LTR; "back" and "into" both turn round in Arabic. */
+    [dir="rtl"] .cat-sheet__chev { transform: scaleX(-1); }
+
+    .cat-sheet__title {
+        flex: none;
+        margin: 0;
+        padding: 0.25rem 1.25rem 0.75rem;
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+
+    .cat-sheet__list {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0;
+        padding: 0 0 0.5rem;
+        list-style: none;
+    }
+
+    .cat-sheet__list li + li { border-top: 1px solid var(--color-border); }
+
+    .cat-sheet__list a,
+    .cat-sheet__list button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-block-size: 3rem;
+        padding: 0.6rem 1.25rem;
+        color: var(--color-text);
+        font-size: 0.95rem;
+        font-weight: 500;
+        text-decoration: none;
+    }
+
+    /* A row that opens the next level is a button dressed as its siblings. */
+    .cat-sheet__list button {
+        inline-size: 100%;
+        margin: 0;
+        background: none;
+        border: 0;
+        font-family: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .cat-sheet__list button .cat-sheet__chev { flex: none; color: var(--color-text-faint, #98a2b3); }
+
+    .cat-sheet__list a.is-active,
+    .cat-sheet__list button.is-active { font-weight: 700; }
+
+    .cat-sheet__radio {
+        flex: none;
+        inline-size: 1.15rem;
+        block-size: 1.15rem;
+        border: 1.5px solid var(--color-text-faint, #98a2b3);
+        border-radius: 50%;
+    }
+
+    .cat-sheet__list a.is-active .cat-sheet__radio {
+        border-color: var(--color-text);
+        background: radial-gradient(circle, var(--color-text) 0 42%, transparent 46%);
+    }
+
+    /* The page behind must not scroll under the sheet — its own class, like
+       the drawer's, so closing one never releases the other. */
+    body.cat-sheet-is-open { overflow: hidden; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .cat-sheet__backdrop,
+        .cat-sheet__panel { transition: none; }
+    }
 
 
     /* ------------------------------------------------- the drawer itself */
