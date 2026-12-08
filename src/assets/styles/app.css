@@ -8580,6 +8580,7 @@ img.main-menu__icon { object-fit: contain; border-radius: 4px; }
 .site-footer__legal-links a { color: inherit; text-decoration: none; }
 .site-footer__legal-links a:hover { color: var(--color-primary); }
 .site-footer__powered { margin: 0; }
+.site-footer .site-footer__powered a { color: inherit; font-size: inherit; text-decoration: underline; }
 
 /* ---- preview-only shells ---- */
 .site-footer__about.is-placeholder,
