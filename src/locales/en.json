@@ -503,6 +503,8 @@
     "account.payment_method.cod": "Cash on delivery",
     "account.payment_method.bank_transfer": "Bank transfer",
     "account.payment_method.tap": "Falakpay",
+    "account.payment_method.customer_wallet": "Store Credit",
+    "account.store_credit_used": "Store credit used",
     "account.order_placed": "Placed",
     "account.ordered_by": "Ordered by",
     "account.locked": "Locked",

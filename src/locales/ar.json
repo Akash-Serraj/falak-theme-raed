@@ -503,6 +503,8 @@
     "account.payment_method.cod": "الدفع عند الاستلام",
     "account.payment_method.bank_transfer": "تحويل بنكي",
     "account.payment_method.tap": "Falakpay",
+    "account.payment_method.customer_wallet": "رصيد المتجر",
+    "account.store_credit_used": "رصيد المتجر المستخدم",
     "account.order_placed": "تم الطلب في",
     "account.ordered_by": "طلب بواسطة",
     "account.locked": "مغلق",

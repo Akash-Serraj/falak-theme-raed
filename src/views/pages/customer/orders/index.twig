@@ -25,7 +25,12 @@
                             <span class="order-row__date">{{ order.created_at|date('Y/m/d') }}</span>
                         </a>
                         <span class="order-status order-status--{{ order.status }}">{{ trans('account.status.' ~ order.status) }}</span>
-                        <span class="order-row__total">{{ falak_currency(order.total) }}</span>
+                        <span class="order-row__total">
+                            {{ falak_currency(order.total) }}
+                            {% if order.customer_wallet_amount|default(0) > 0 %}
+                                <small class="order-row__wallet" dir="ltr">({{ trans('account.store_credit_used') }}: {{ order.currency|default('SAR')|upper }} {{ order.customer_wallet_amount|number_format(2, '.', '') }})</small>
+                            {% endif %}
+                        </span>
                     </li>
                 {% endfor %}
             </ul>

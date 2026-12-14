@@ -76,6 +76,12 @@
                 <span>{{ trans('cart.total') }}</span>
                 <span>{{ falak_currency(order.total|default(0)) }}</span>
             </div>
+            {% if order.customer_wallet_amount|default(0) > 0 %}
+                <div class="cart-summary__row cart-summary__row--discount">
+                    <span>{{ trans('account.store_credit_used') }}</span>
+                    <span dir="ltr">-{{ order.currency|default('SAR')|upper }} {{ order.customer_wallet_amount|number_format(2, '.', '') }}</span>
+                </div>
+            {% endif %}
         </div>
         </falak-order-summary>
     {% else %}
