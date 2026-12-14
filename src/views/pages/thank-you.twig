@@ -83,6 +83,12 @@
                                 <dt>{{ trans('checkout.payment_status') }}</dt>
                                 <dd><span class="thank-you__status thank-you__status--{{ payStatus }}">{{ trans('account.payment_status.' ~ payStatus) }}</span></dd>
                             </div>
+                            {% if order.customer_wallet_amount|default(0) > 0 %}
+                                <div>
+                                    <dt>{{ trans('account.store_credit_used') }}</dt>
+                                    <dd dir="ltr">-{{ order.currency|default('SAR')|upper }} {{ order.customer_wallet_amount|number_format(2, '.', '') }}</dd>
+                                </div>
+                            {% endif %}
                         </dl>
                         {% if order.charged_currency|default(null) and order.charged_currency != order.display_currency|default(order.currency|default(null)) %}
                             <p class="thank-you__card-text thank-you__card-text--soft">{{ trans('thank_you.charged', {amount: falak_currency(order.charged_amount, order.charged_currency, false)}) }}</p>
